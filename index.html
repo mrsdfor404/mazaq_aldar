@@ -77,6 +77,7 @@
       <!-- Desktop Navigation -->
       <nav class="hidden md:flex items-center gap-6 text-sm font-semibold text-stone-300">
         <a href="#top" class="hover:text-amber-400 transition-colors">الرئيسية</a>
+        <a href="#offers" id="navOffersLink" class="hidden hover:text-amber-400 transition-colors">العروض</a>
         <a href="#menu" class="hover:text-amber-400 transition-colors">القائمة</a>
         <a href="#reviews" class="hover:text-amber-400 transition-colors">التقييمات والملاحظات</a>
         <a href="#contact" class="hover:text-amber-400 transition-colors">تواصل معنا</a>
@@ -157,6 +158,18 @@
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- Special Offers Section (visible when active offers exist) -->
+  <section id="offers" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+      <div>
+        <span class="inline-block px-3 py-1 rounded-full bg-[#B83227]/10 text-[#B83227] text-xs font-extrabold mb-2">عروض محدودة</span>
+        <h2 class="text-2xl sm:text-3xl font-black text-[#1E1916]">العروض الخاصة</h2>
+      </div>
+      <p class="text-sm text-[#6B5E54]">أضف العرض مباشرة إلى السلة بالسعر المخفض.</p>
+    </div>
+    <div id="offersGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
   </section>
 
   <!-- Menu Section -->
@@ -483,6 +496,7 @@
       <div class="max-w-7xl mx-auto flex items-center gap-2 sm:gap-5 py-2">
         <button type="button" data-admin-tab="orders" class="admin-tab-btn px-4 py-2 rounded-lg text-sm font-bold bg-[#14110F] text-white whitespace-nowrap">الطلبات</button>
         <button type="button" data-admin-tab="menu" class="admin-tab-btn px-4 py-2 rounded-lg text-sm font-bold text-[#6B5E54] hover:bg-stone-100 whitespace-nowrap">الأصناف والأسعار</button>
+        <button type="button" data-admin-tab="offers" class="admin-tab-btn px-4 py-2 rounded-lg text-sm font-bold text-[#6B5E54] hover:bg-stone-100 whitespace-nowrap">العروض</button>
         <button type="button" data-admin-tab="reviews" class="admin-tab-btn px-4 py-2 rounded-lg text-sm font-bold text-[#6B5E54] hover:bg-stone-100 whitespace-nowrap">التقييمات والملاحظات</button>
         <button type="button" data-admin-tab="settings" class="admin-tab-btn px-4 py-2 rounded-lg text-sm font-bold text-[#6B5E54] hover:bg-stone-100 whitespace-nowrap">الحساب وإعدادات فاير بيس</button>
       </div>
@@ -530,6 +544,20 @@
           </div>
 
           <div id="adminMenuList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- Offers Tab -->
+        <div id="adminTabOffers" class="hidden space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-lg font-black text-[#1E1916]">إدارة العروض الخاصة</h3>
+              <p class="text-xs text-[#6B5E54]">أنشئ عروضاً وتخفيضات تظهر للزبائن أعلى القائمة وتُضاف للسلة مباشرة بسعر العرض.</p>
+            </div>
+            <button id="openAddOfferBtn" type="button" class="px-4 py-2 rounded-xl gold-gradient text-[#14110F] font-extrabold text-xs sm:text-sm hover:brightness-105 transition">
+              إنشاء عرض جديد
+            </button>
+          </div>
+          <div id="adminOffersList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </div>
 
         <!-- Reviews Tab -->
@@ -582,7 +610,7 @@
                 </div>
                 <div class="flex justify-between gap-2 py-1.5 border-b border-stone-100">
                   <dt class="text-[#6B5E54] font-semibold">مجموعات Firestore</dt>
-                  <dd dir="ltr" class="font-bold text-[#1E1916]">menu_items, orders, reviews</dd>
+                  <dd dir="ltr" class="font-bold text-[#1E1916]">menu_items, offers, orders, reviews</dd>
                 </div>
                 <div class="flex justify-between gap-2 py-1.5">
                   <dt class="text-[#6B5E54] font-semibold">حالة المزامنة الحية</dt>
@@ -652,6 +680,61 @@
             حفظ التغييرات
           </button>
           <button id="cancelMenuItemBtn" type="button" class="px-5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-[#1E1916] font-bold text-sm transition">
+            إلغاء
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Offer Modal -->
+  <div id="offerModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[#E8DFD3] max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="offerModalTitle" class="text-lg font-black text-[#1E1916]">إنشاء عرض جديد</h3>
+        <button id="closeOfferModalBtn" type="button" aria-label="إغلاق" class="w-8 h-8 rounded-lg hover:bg-stone-100 flex items-center justify-center text-stone-600">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="offerForm" class="space-y-4">
+        <input type="hidden" id="editOfferId" />
+        <div>
+          <label for="editOfferTitle" class="block text-xs font-bold text-[#1E1916] mb-1">اسم العرض</label>
+          <input id="editOfferTitle" type="text" required placeholder="مثال: عرض التوفير العائلي" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] text-sm" />
+        </div>
+
+        <div>
+          <label for="editOfferDesc" class="block text-xs font-bold text-[#1E1916] mb-1">محتويات وتفاصيل العرض</label>
+          <textarea id="editOfferDesc" rows="3" required placeholder="مثال: 2 زنجر + 1 ساندويش بطاطا + صوص إضافي" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] text-sm resize-none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="editOfferPrice" class="block text-xs font-bold text-[#1E1916] mb-1">سعر العرض (دينار)</label>
+            <input id="editOfferPrice" type="number" step="0.05" min="0" required dir="ltr" placeholder="2.50" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] text-sm text-right" />
+          </div>
+          <div>
+            <label for="editOfferOriginalPrice" class="block text-xs font-bold text-[#1E1916] mb-1">السعر قبل العرض (اختياري)</label>
+            <input id="editOfferOriginalPrice" type="number" step="0.05" min="0" dir="ltr" placeholder="3.50" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] text-sm text-right" />
+          </div>
+        </div>
+
+        <div>
+          <label for="editOfferDuration" class="block text-xs font-bold text-[#1E1916] mb-1">مدة أو صلاحية العرض (اختياري)</label>
+          <input id="editOfferDuration" type="text" placeholder="مثال: ساري اليوم فقط أو لنهاية الأسبوع" class="w-full px-3.5 py-2.5 rounded-xl border border-[#E8DFD3] text-sm" />
+        </div>
+
+        <label class="flex items-center gap-2 text-sm font-semibold text-[#1E1916] cursor-pointer">
+          <input id="editOfferActive" type="checkbox" checked class="w-4 h-4 accent-amber-600 rounded" />
+          <span>عرض نشط (ظاهر للزبائن الآن)</span>
+        </label>
+
+        <div class="flex gap-2.5 pt-2">
+          <button type="submit" class="flex-1 py-2.5 rounded-xl gold-gradient text-[#14110F] font-extrabold text-sm hover:brightness-105 transition">
+            حفظ العرض
+          </button>
+          <button id="cancelOfferBtn" type="button" class="px-5 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-[#1E1916] font-bold text-sm transition">
             إلغاء
           </button>
         </div>
@@ -839,6 +922,7 @@
     // Application State
     let state = {
       menu: loadLocal("mazaq_menu", DEFAULT_MENU),
+      offers: loadLocal("mazaq_offers", []),
       cart: loadLocal("mazaq_cart", []),
       orders: loadLocal("mazaq_orders", []),
       reviews: loadLocal("mazaq_reviews", []),
@@ -974,6 +1058,20 @@
         (err) => {
           console.warn("Firestore menu_items listener:", err.code || err.message);
           updateConnectionStatus("وضع محلي (فعّل Firestore للقراءة والكتابة)", false);
+        }
+      );
+
+      // Offers live listener
+      onSnapshot(
+        query(collection(db, "offers"), orderBy("createdAt", "desc")),
+        (snap) => {
+          state.offers = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          saveLocal("mazaq_offers", state.offers);
+          renderOffers();
+          renderAdminOffers();
+        },
+        (err) => {
+          console.warn("Firestore offers listener:", err.code || err.message);
         }
       );
 
@@ -1122,6 +1220,82 @@
       );
     }
 
+    // Special Offers Public Renderer
+    function renderOffers() {
+      const section = document.getElementById("offers");
+      const navLink = document.getElementById("navOffersLink");
+      const grid = document.getElementById("offersGrid");
+      const activeOffers = state.offers.filter((o) => o.active !== false);
+
+      if (activeOffers.length === 0) {
+        section.classList.add("hidden");
+        navLink.classList.add("hidden");
+        grid.innerHTML = "";
+        return;
+      }
+
+      section.classList.remove("hidden");
+      navLink.classList.remove("hidden");
+
+      grid.innerHTML = activeOffers.map((offer) => {
+        const offerPrice = Number(offer.price || 0);
+        const origPrice = Number(offer.originalPrice || 0);
+        const savings = origPrice > offerPrice ? origPrice - offerPrice : 0;
+
+        return `
+          <article class="bg-[#14110F] text-white rounded-2xl border border-amber-500/30 p-5 sm:p-6 flex flex-col justify-between shadow-lg">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-bold">
+                  ${offer.duration ? escapeHtml(offer.duration) : "عرض خاص"}
+                </span>
+                ${savings > 0 ? `<span class="px-2.5 py-1 rounded-full bg-[#B83227] text-white text-xs font-extrabold">وفر ${formatPrice(savings)}</span>` : ""}
+              </div>
+
+              <h3 class="text-xl font-black text-white mb-2">${escapeHtml(offer.title)}</h3>
+              <p class="text-sm text-stone-300 leading-relaxed mb-5">${escapeHtml(offer.description || "")}</p>
+            </div>
+
+            <div class="pt-4 border-t border-white/10 flex items-center justify-between gap-3">
+              <div>
+                ${origPrice > offerPrice ? `<span class="block text-xs text-stone-400 line-through">${formatPrice(origPrice)}</span>` : ""}
+                <span class="text-xl font-black text-amber-400">${formatPrice(offerPrice)}</span>
+              </div>
+              <button type="button" data-offer-add="${escapeHtml(offer.id)}" class="px-4 py-2.5 rounded-xl gold-gradient text-[#14110F] text-sm font-extrabold hover:brightness-105 transition whitespace-nowrap">
+                أضف العرض للسلة
+              </button>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      grid.querySelectorAll("[data-offer-add]").forEach((btn) =>
+        btn.addEventListener("click", () => addOfferToCart(btn.dataset.offerAdd))
+      );
+    }
+
+    function addOfferToCart(offerId) {
+      const offer = state.offers.find((o) => o.id === offerId);
+      if (!offer) return;
+      const cartId = "offer:" + offer.id;
+      const existing = state.cart.find((c) => c.id === cartId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.cart.push({
+          id: cartId,
+          name: "عرض: " + offer.title,
+          price: Number(offer.price || 0),
+          image: DEFAULT_MENU[0].image,
+          isOffer: true,
+          qty: 1
+        });
+      }
+      saveLocal("mazaq_cart", state.cart);
+      renderCart();
+      showToast(`تمت إضافة ${offer.title} إلى السلة`, "success");
+    }
+
     // Cart logic
     function addToCart(itemId) {
       const item = state.menu.find((m) => m.id === itemId);
@@ -1145,12 +1319,18 @@
       renderMenu();
     }
 
+    function getCartUnitPrice(item) {
+      if (item.isOffer) {
+        const oid = String(item.id).replace("offer:", "");
+        const liveOffer = state.offers.find((o) => o.id === oid);
+        return liveOffer ? Number(liveOffer.price) : Number(item.price);
+      }
+      const live = state.menu.find((m) => m.id === item.id);
+      return live ? Number(live.price) : Number(item.price);
+    }
+
     function getCartTotal() {
-      return state.cart.reduce((sum, item) => {
-        const live = state.menu.find((m) => m.id === item.id);
-        const unit = live ? Number(live.price) : Number(item.price);
-        return sum + unit * item.qty;
-      }, 0);
+      return state.cart.reduce((sum, item) => sum + getCartUnitPrice(item) * item.qty, 0);
     }
 
     function estimatePrepTime(items) {
@@ -1163,7 +1343,8 @@
       items.forEach((i) => {
         const name = String(i.name || "");
         const q = Number(i.qty || 0);
-        if (name.includes("العائلات")) extra += q * 5;
+        if (i.isOffer) extra += q * 8;
+        else if (name.includes("العائلات")) extra += q * 5;
         else if (name.includes("الزلام") || name.includes("المخملي")) extra += q * 2;
       });
       const min = Math.max(20, 20 + Math.floor(extra / 5) * 5);
@@ -1197,8 +1378,8 @@
         submitBtn.disabled = true;
       } else {
         container.innerHTML = state.cart.map((item) => {
-          const live = state.menu.find((m) => m.id === item.id);
-          const unit = live ? Number(live.price) : Number(item.price);
+          const live = item.isOffer ? null : state.menu.find((m) => m.id === item.id);
+          const unit = getCartUnitPrice(item);
           return `
             <div class="flex items-center gap-3 p-3 rounded-xl bg-[#FAF6F0] border border-[#E8DFD3]">
               <img src="${escapeHtml(item.image || DEFAULT_MENU[0].image)}" alt="${escapeHtml(item.name)}" class="w-16 h-14 rounded-lg object-cover shrink-0" />
@@ -1267,11 +1448,11 @@
       }
 
       const items = state.cart.map((c) => {
-        const live = state.menu.find((m) => m.id === c.id);
+        const live = c.isOffer ? null : state.menu.find((m) => m.id === c.id);
         return {
           id: c.id,
           name: live ? live.name : c.name,
-          price: live ? Number(live.price) : Number(c.price),
+          price: getCartUnitPrice(c),
           qty: c.qty
         };
       });
@@ -1510,6 +1691,7 @@
       document.getElementById("adminDashboardModal").classList.remove("hidden");
       renderAdminOrders();
       renderAdminMenu();
+      renderAdminOffers();
       renderAdminReviews();
     }
 
@@ -1644,6 +1826,7 @@
         });
         document.getElementById("adminTabOrders").classList.toggle("hidden", tab !== "orders");
         document.getElementById("adminTabMenu").classList.toggle("hidden", tab !== "menu");
+        document.getElementById("adminTabOffers").classList.toggle("hidden", tab !== "offers");
         document.getElementById("adminTabReviews").classList.toggle("hidden", tab !== "reviews");
         document.getElementById("adminTabSettings").classList.toggle("hidden", tab !== "settings");
       });
@@ -1886,6 +2069,160 @@
       }
     });
 
+    // Admin Offers Renderer & CRUD
+    function renderAdminOffers() {
+      const list = document.getElementById("adminOffersList");
+      if (!list) return;
+      if (state.offers.length === 0) {
+        list.innerHTML = `<div class="md:col-span-2 lg:col-span-3 bg-white rounded-2xl border border-[#E8DFD3] p-8 text-center text-sm font-bold text-[#6B5E54]">لا توجد عروض حالياً. اضغط على "إنشاء عرض جديد" لإضافة أول عرض.</div>`;
+        return;
+      }
+
+      list.innerHTML = state.offers.map((offer) => {
+        const isActive = offer.active !== false;
+        const origPrice = Number(offer.originalPrice || 0);
+        const offerPrice = Number(offer.price || 0);
+        return `
+          <div class="bg-white rounded-2xl border border-[#E8DFD3] p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isActive ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}">
+                  ${isActive ? "نشط" : "مخفي"}
+                </span>
+                ${offer.duration ? `<span class="text-[11px] font-semibold text-amber-700">${escapeHtml(offer.duration)}</span>` : ""}
+              </div>
+              <h4 class="font-black text-[#1E1916] mb-1">${escapeHtml(offer.title)}</h4>
+              <p class="text-xs text-[#6B5E54] leading-relaxed mb-3">${escapeHtml(offer.description || "")}</p>
+              <div class="flex items-center gap-2">
+                <span class="font-black text-[#B83227] text-base">${formatPrice(offerPrice)}</span>
+                ${origPrice > offerPrice ? `<span class="text-xs text-stone-400 line-through">${formatPrice(origPrice)}</span>` : ""}
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-3 border-t border-stone-100">
+              <button type="button" data-edit-offer="${escapeHtml(offer.id)}" class="flex-1 py-2 rounded-lg bg-[#14110F] hover:bg-stone-800 text-white text-xs font-bold transition">
+                تعديل
+              </button>
+              <button type="button" data-toggle-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg border border-amber-400 text-amber-800 hover:bg-amber-50 text-xs font-bold transition">
+                ${isActive ? "إخفاء" : "تفعيل"}
+              </button>
+              <button type="button" data-del-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg border border-red-200 text-red-700 hover:bg-red-50 text-xs font-bold transition">
+                حذف
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-edit-offer]").forEach((b) =>
+        b.addEventListener("click", () => openOfferModal(b.dataset.editOffer))
+      );
+      list.querySelectorAll("[data-toggle-offer]").forEach((b) =>
+        b.addEventListener("click", async () => {
+          const id = b.dataset.toggleOffer;
+          const target = state.offers.find((o) => o.id === id);
+          if (!target) return;
+          const newActive = target.active === false;
+          target.active = newActive;
+          saveLocal("mazaq_offers", state.offers);
+          if (db) {
+            try { await updateDoc(doc(db, "offers", id), { active: newActive }); } catch {}
+          }
+          renderOffers();
+          renderAdminOffers();
+          showToast(newActive ? "تم تفعيل العرض للزبائن" : "تم إخفاء العرض", "info");
+        })
+      );
+      list.querySelectorAll("[data-del-offer]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const id = b.dataset.delOffer;
+          askConfirm("هل تريد حذف هذا العرض نهائياً؟", async () => {
+            if (db) {
+              try { await deleteDoc(doc(db, "offers", id)); } catch {}
+            }
+            state.offers = state.offers.filter((o) => o.id !== id);
+            saveLocal("mazaq_offers", state.offers);
+            renderOffers();
+            renderAdminOffers();
+            showToast("تم حذف العرض", "info");
+          });
+        })
+      );
+    }
+
+    function openOfferModal(offerId) {
+      const modal = document.getElementById("offerModal");
+      const title = document.getElementById("offerModalTitle");
+      if (offerId) {
+        const offer = state.offers.find((o) => o.id === offerId);
+        if (!offer) return;
+        title.textContent = "تعديل العرض";
+        document.getElementById("editOfferId").value = offer.id;
+        document.getElementById("editOfferTitle").value = offer.title || "";
+        document.getElementById("editOfferDesc").value = offer.description || "";
+        document.getElementById("editOfferPrice").value = offer.price ?? 0;
+        document.getElementById("editOfferOriginalPrice").value = offer.originalPrice ?? "";
+        document.getElementById("editOfferDuration").value = offer.duration || "";
+        document.getElementById("editOfferActive").checked = offer.active !== false;
+      } else {
+        title.textContent = "إنشاء عرض جديد";
+        document.getElementById("offerForm").reset();
+        document.getElementById("editOfferId").value = "";
+        document.getElementById("editOfferActive").checked = true;
+      }
+      modal.classList.remove("hidden");
+    }
+
+    document.getElementById("openAddOfferBtn").addEventListener("click", () => openOfferModal(null));
+    document.getElementById("closeOfferModalBtn").addEventListener("click", () => {
+      document.getElementById("offerModal").classList.add("hidden");
+    });
+    document.getElementById("cancelOfferBtn").addEventListener("click", () => {
+      document.getElementById("offerModal").classList.add("hidden");
+    });
+
+    document.getElementById("offerForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const existingId = document.getElementById("editOfferId").value;
+      const id = existingId || "offer-" + Date.now();
+      const origRaw = document.getElementById("editOfferOriginalPrice").value;
+
+      const offerData = {
+        title: document.getElementById("editOfferTitle").value.trim(),
+        description: document.getElementById("editOfferDesc").value.trim(),
+        price: Number(document.getElementById("editOfferPrice").value),
+        originalPrice: origRaw !== "" ? Number(origRaw) : 0,
+        duration: document.getElementById("editOfferDuration").value.trim(),
+        active: document.getElementById("editOfferActive").checked,
+        createdAt: new Date().toISOString()
+      };
+
+      const existing = state.offers.find((o) => o.id === id);
+      if (db) {
+        try {
+          await setDoc(doc(db, "offers", id), {
+            ...offerData,
+            createdAt: existing ? (existing.createdAt || serverTimestamp()) : serverTimestamp()
+          }, { merge: true });
+        } catch (err) {
+          console.warn("Firestore save offer warning:", err.message);
+          showToast("تم حفظ العرض محلياً. تأكد من تحديث قواعد Firestore لمجموعة offers.", "info");
+        }
+      }
+
+      if (existing) {
+        Object.assign(existing, { ...offerData, createdAt: existing.createdAt });
+      } else {
+        state.offers.unshift({ id, ...offerData });
+      }
+      saveLocal("mazaq_offers", state.offers);
+      renderOffers();
+      renderAdminOffers();
+      renderCart();
+      document.getElementById("offerModal").classList.add("hidden");
+      showToast("تم حفظ العرض بنجاح", "success");
+    });
+
     // Admin Reviews
     document.querySelectorAll(".rev-filter-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1989,6 +2326,7 @@
     }
 
     // Initial Render
+    renderOffers();
     renderCategories();
     renderMenu();
     renderCart();
