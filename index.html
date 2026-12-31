@@ -539,7 +539,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button id="seedFirebaseMenuBtn" type="button" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-800 hover:bg-amber-50 font-bold text-xs sm:text-sm transition">
-                رفع القائمة الافتراضية إلى فاير بيس
+                رفع الأصناف الناقصة إلى فاير بيس
               </button>
               <button id="openAddMenuItemBtn" type="button" class="px-4 py-2 rounded-xl gold-gradient text-[#14110F] font-extrabold text-xs sm:text-sm hover:brightness-105 transition">
                 إضافة صنف جديد
@@ -826,6 +826,7 @@
       getFirestore,
       collection,
       doc,
+      getDocs,
       setDoc,
       addDoc,
       updateDoc,
@@ -2484,7 +2485,7 @@
           await setDoc(doc(db, "menu_items", id), remoteData, { merge: true });
         } catch (err) {
           console.warn("Firestore save menu item warning:", err.message);
-          showToast("تم الحفظ محلياً. تحقق من صلاحيات Firestore للمزامنة السحابية.", "info");
+          showToast("تنبيه: لم يُحفظ التعديل في فاير بيس (" + (err.code || err.message) + ")", "error");
         }
       }
 
@@ -2502,15 +2503,19 @@
       showToast("تم حفظ الصنف بنجاح", "success");
     });
 
-    // Seed Default Menu to Firebase
+    // Seed ONLY missing default items to Firebase — NEVER overwrite edited names, prices, or descriptions
     document.getElementById("seedFirebaseMenuBtn").addEventListener("click", async () => {
       if (!db) {
         showToast("قاعدة بيانات Firestore غير متصلة", "error");
         return;
       }
       try {
+        const existingSnap = await getDocs(collection(db, "menu_items"));
+        const existingIds = new Set(existingSnap.docs.map((d) => d.id));
         saveLocal("mazaq_deleted_defaults", []);
+        let addedCount = 0;
         for (const item of DEFAULT_MENU) {
+          if (existingIds.has(item.id)) continue;
           await setDoc(doc(db, "menu_items", item.id), {
             name: item.name,
             price: item.price,
@@ -2519,11 +2524,16 @@
             available: item.available,
             order: item.order,
             image: ""
-          }, { merge: true });
+          });
+          addedCount += 1;
         }
-        showToast("تم رفع القائمة الافتراضية (13 صنفاً) إلى فاير بيس بنجاح", "success");
+        if (addedCount > 0) {
+          showToast(`تم رفع ${addedCount} صنف ناقص إلى فاير بيس مع الحفاظ على تعديلاتك`, "success");
+        } else {
+          showToast("جميع الأصناف موجودة بالفعل في فاير بيس ولم يتم تعديل أي شيء", "info");
+        }
       } catch (err) {
-        showToast("تعذر الرفع إلى فاير بيس. تأكد من قواعد الأمان في Firestore.", "error");
+        showToast("تعذر الرفع إلى فاير بيس: " + (err.code || err.message), "error");
       }
     });
 
