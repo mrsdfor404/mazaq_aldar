@@ -857,8 +857,8 @@
     }
     const WHATSAPP_NUMBER = "962791534506";
     // Optional: set your deployed Cloudflare Worker URL for OneSignal Push (never put REST API Key in client code)
-    const DEFAULT_ONESIGNAL_APP_ID = "";
-    const DEFAULT_ONESIGNAL_WORKER_URL = "";
+    const DEFAULT_ONESIGNAL_APP_ID = "d052b5ee-2495-413e-97b0-91061d787717";
+    const DEFAULT_ONESIGNAL_WORKER_URL = "https://dawn-flower-16b7.user1-9-2v0.workers.dev";
 
     // Default 9 Products (each individually cropped from user photos)
     const DEFAULT_MENU = [
@@ -2087,72 +2087,127 @@
       showToast("تم تشغيل تنبيه تجريبي", "info");
     });
 
-    function initOneSignalAdmin(appId) {
+    function setOneSignalStatus(text, tone = "muted") {
+      const el = document.getElementById("oneSignalSubStatus");
+      if (!el) return;
+      el.textContent = text;
+      const cls = {
+        ok: "text-xs font-bold text-emerald-700",
+        err: "text-xs font-bold text-red-700",
+        warn: "text-xs font-bold text-amber-700",
+        muted: "text-xs font-semibold text-[#6B5E54]"
+      };
+      el.className = cls[tone] || cls.muted;
+    }
+
+    let oneSignalReadyPromise = null;
+    function ensureOneSignalInit(appId) {
       const id = (appId || state.oneSignalAppId || DEFAULT_ONESIGNAL_APP_ID || "").trim();
-      if (!id) return false;
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      if (state.oneSignalInitialized) return true;
-      state.oneSignalInitialized = true;
-      window.OneSignalDeferred.push(async function (OneSignal) {
-        try {
-          await OneSignal.init({
-            appId: id,
-            serviceWorkerPath: "OneSignalSDKWorker.js",
-            serviceWorkerParam: { scope: "/mazaq_aldar/" },
-            allowLocalhostAsSecureOrigin: true
-          });
-          const subStatus = document.getElementById("oneSignalSubStatus");
-          if (OneSignal.User.PushSubscription.optedIn) {
-            await OneSignal.User.addTag("role", "admin");
-            if (subStatus) {
-              subStatus.textContent = "هذا الجهاز مشترك كأدمن";
-              subStatus.className = "text-xs font-bold text-emerald-700";
+      if (!id) return Promise.reject(new Error("Missing App ID"));
+      if (oneSignalReadyPromise) return oneSignalReadyPromise;
+
+      oneSignalReadyPromise = new Promise((resolve, reject) => {
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        window.OneSignalDeferred.push(async function (OneSignal) {
+          try {
+            const basePath = window.location.pathname.endsWith("/")
+              ? window.location.pathname
+              : window.location.pathname.replace(/[^/]*$/, "");
+            await OneSignal.init({
+              appId: id,
+              serviceWorkerPath: "OneSignalSDKWorker.js",
+              serviceWorkerParam: { scope: basePath },
+              allowLocalhostAsSecureOrigin: true
+            });
+            state.oneSignalInitialized = true;
+            if (OneSignal.User.PushSubscription.optedIn) {
+              try { await OneSignal.User.addTag("role", "admin"); } catch {}
+              setOneSignalStatus("هذا الجهاز مشترك كأدمن", "ok");
             }
+            resolve(OneSignal);
+          } catch (err) {
+            oneSignalReadyPromise = null;
+            reject(err);
           }
-        } catch (err) {
-          console.warn("OneSignal init warning:", err.message || err);
-        }
+        });
+
+        setTimeout(() => {
+          if (!state.oneSignalInitialized) {
+            oneSignalReadyPromise = null;
+            reject(new Error("OneSignal SDK لم يتم تحميله — تأكد من عدم وجود مانع إعلانات"));
+          }
+        }, 8000);
       });
-      return true;
+      return oneSignalReadyPromise;
     }
 
     document.getElementById("oneSignalConfigForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      const appId = document.getElementById("oneSignalAppId").value.trim();
-      const url = document.getElementById("oneSignalWorkerUrl").value.trim();
+      const appId = document.getElementById("oneSignalAppId").value.trim() || DEFAULT_ONESIGNAL_APP_ID;
+      const url = document.getElementById("oneSignalWorkerUrl").value.trim() || DEFAULT_ONESIGNAL_WORKER_URL;
       state.oneSignalAppId = appId;
       state.oneSignalWorkerUrl = url;
       saveLocal("mazaq_onesignal_app_id", appId);
       saveLocal("mazaq_onesignal_worker", url);
-      if (appId) initOneSignalAdmin(appId);
       showToast("تم حفظ إعدادات OneSignal بنجاح", "success");
     });
 
-    document.getElementById("subscribeAdminOneSignalBtn").addEventListener("click", () => {
-      const appId = (document.getElementById("oneSignalAppId").value || state.oneSignalAppId || "").trim();
+    document.getElementById("subscribeAdminOneSignalBtn").addEventListener("click", async () => {
+      const appId = (document.getElementById("oneSignalAppId").value || state.oneSignalAppId || DEFAULT_ONESIGNAL_APP_ID).trim();
       if (!appId) {
-        showToast("أدخل OneSignal App ID أولاً واضغط حفظ", "error");
+        setOneSignalStatus("أدخل OneSignal App ID أولاً", "err");
         return;
       }
       state.oneSignalAppId = appId;
       saveLocal("mazaq_onesignal_app_id", appId);
-      initOneSignalAdmin(appId);
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      window.OneSignalDeferred.push(async function (OneSignal) {
-        try {
-          await OneSignal.Notifications.requestPermission();
-          await OneSignal.User.PushSubscription.optIn();
-          await OneSignal.User.addTag("role", "admin");
-          const subStatus = document.getElementById("oneSignalSubStatus");
-          if (subStatus) {
-            subStatus.textContent = "هذا الجهاز مشترك كأدمن";
-            subStatus.className = "text-xs font-bold text-emerald-700";
+
+      // 1. Check browser support & permission directly inside user click (required by mobile Chrome)
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+        setOneSignalStatus("هذا المتصفح لا يدعم إشعارات الويب", "err");
+        return;
+      }
+      if (Notification.permission === "denied") {
+        setOneSignalStatus("الإشعارات محظورة لهذا الموقع — فعّلها من إعدادات المتصفح", "err");
+        return;
+      }
+
+      setOneSignalStatus("جاري تفعيل الاشتراك...", "warn");
+
+      try {
+        // 2. Request permission immediately inside user gesture
+        if (Notification.permission !== "granted") {
+          const perm = await Notification.requestPermission();
+          if (perm !== "granted") {
+            setOneSignalStatus("لم يتم السماح بالإشعارات في المتصفح", "err");
+            return;
           }
-          showToast("تم تفعيل إشعارات OneSignal لهذا الجهاز كأدمن", "success");
-        } catch (err) {
-          showToast("تعذر تفعيل الاشتراك. تأكد من رفع ملف OneSignalSDKWorker.js على GitHub", "error");
         }
-      });
+
+        // 3. Verify OneSignalSDKWorker.js exists on GitHub Pages
+        try {
+          const swCheck = await fetch("OneSignalSDKWorker.js", { method: "HEAD" });
+          if (!swCheck.ok) {
+            setOneSignalStatus("ملف OneSignalSDKWorker.js غير موجود بجانب index.html على GitHub", "err");
+            return;
+          }
+        } catch {}
+
+        // 4. Initialize & opt-in with role=admin tag
+        const OneSignal = await ensureOneSignalInit(appId);
+        await OneSignal.User.PushSubscription.optIn();
+        await OneSignal.User.addTag("role", "admin");
+
+        if (OneSignal.User.PushSubscription.optedIn) {
+          setOneSignalStatus("تم الاشتراك بنجاح: هذا الجهاز مشترك كأدمن", "ok");
+          showToast("تم تفعيل إشعارات OneSignal لهذا الجهاز كأدمن", "success");
+        } else {
+          setOneSignalStatus("أعد المحاولة بعد تحديث الصفحة (أو تأكد من OneSignalSDKWorker.js)", "warn");
+        }
+      } catch (err) {
+        const msg = err && err.message ? err.message : "خطأ غير معروف";
+        setOneSignalStatus("تعذر الاشتراك: " + msg, "err");
+        showToast("تعذر تفعيل اشتراك OneSignal", "error");
+      }
     });
 
     // Admin Tabs Switching
